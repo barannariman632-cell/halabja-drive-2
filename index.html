@@ -1,4 +1,4 @@
-HTML
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -48,8 +48,12 @@ scene.add(sun);
 function material(c){
  return new THREE.MeshStandardMaterial({color:c,roughness:.9});
 }
+
 function block(w,h,d,c,x,y,z,parent=scene){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(c));
+ const m=new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),
+  material(c)
+ );
  m.position.set(x,y,z);
  parent.add(m);
  return m;
@@ -61,6 +65,7 @@ block(4000,1,4000,0x8b936e,0,-1,0);
 // ROADS
 function makeRoad(x,z,w,d){
  block(w,.12,d,0x383b3d,x,.05,z);
+
  if(w>d){
   for(let a=-w/2+8;a<w/2;a+=18){
    block(5,.02,.18,0xffffff,x+a,.13,z);
@@ -71,32 +76,35 @@ function makeRoad(x,z,w,d){
   }
  }
 }
+
 for(let x=-300;x<=300;x+=60)makeRoad(x,0,9,650);
 for(let z=-300;z<=300;z+=60)makeRoad(0,z,650,9);
 
 // HOUSES
-const houseColors=[0xe2d4b8,0xd0b99a,0xf0e9da,0xc6b8a2,0xbba58b,0xe8dfca];
+const houseColors=[
+ 0xe2d4b8,0xd0b99a,0xf0e9da,
+ 0xc6b8a2,0xbba58b,0xe8dfca
+];
 
 function house(x,z){
  const w=10+Math.random()*7;
  const d=10+Math.random()*7;
  const h=5+Math.random()*5;
  const c=houseColors[Math.floor(Math.random()*houseColors.length)];
+
  const g=new THREE.Group();
  scene.add(g);
+
  block(w,h,d,c,0,h/2,0,g);
  block(w+.3,.5,d+.3,0x9a8068,0,h+.25,0,g);
-
- // roof details
  block(w*.35,.3,d*.3,0x9b8b77,0,h+.55,0,g);
 
- // windows
  for(let side of [-1,1]){
   for(let j=-1;j<=1;j++){
    block(1.5,1.5,.12,0x588a9b,j*3,h*.65,side*(d/2+.08),g);
   }
  }
- // door
+
  block(1.5,2.5,.16,0x64452e,0,1.25,d/2+.1,g);
  g.position.set(x,0,z);
 }
@@ -104,7 +112,10 @@ function house(x,z){
 for(let x=-280;x<=280;x+=30){
  for(let z=-280;z<=280;z+=30){
   if(Math.abs(x%60)>12 && Math.abs(z%60)>12){
-   house(x+(Math.random()-0.5)*5,z+(Math.random()-0.5)*5);
+   house(
+    x+(Math.random()-.5)*5,
+    z+(Math.random()-.5)*5
+   );
   }
  }
 }
@@ -112,13 +123,16 @@ for(let x=-280;x<=280;x+=30){
 // TREES
 function tree(x,z){
  block(.6,3,.6,0x79502b,x,1.5,z);
+
  const crown=new THREE.Mesh(
   new THREE.SphereGeometry(2.3,7,6),
   material(0x347b38)
  );
+
  crown.position.set(x,4,z);
  scene.add(crown);
 }
+
 for(let i=0;i<160;i++){
  const x=(Math.random()-.5)*650;
  const z=(Math.random()-.5)*650;
@@ -128,11 +142,20 @@ for(let i=0;i<160;i++){
 // MOUNTAINS
 for(let i=0;i<18;i++){
  const mountain=new THREE.Mesh(
-  new THREE.ConeGeometry(45+Math.random()*50,70+Math.random()*90,5),
+  new THREE.ConeGeometry(
+   45+Math.random()*50,
+   70+Math.random()*90,
+   5
+  ),
   material(0x8d806a)
  );
+
  const a=i/18*Math.PI*2;
- mountain.position.set(Math.cos(a)*650,35,Math.sin(a)*650);
+ mountain.position.set(
+  Math.cos(a)*650,
+  35,
+  Math.sin(a)*650
+ );
  scene.add(mountain);
 }
 
@@ -140,22 +163,30 @@ for(let i=0;i<18;i++){
 function mosque(x,z){
  const g=new THREE.Group();
  scene.add(g);
+
  block(24,10,20,0xe8dfcb,0,5,0,g);
+
  const dome=new THREE.Mesh(
   new THREE.SphereGeometry(7,12,10,0,Math.PI*2,0,Math.PI/2),
   material(0x238b65)
  );
+
  dome.position.y=10;
  g.add(dome);
+
  block(4,24,4,0xe8dfcb,12,12,0,g);
+
  const top=new THREE.Mesh(
   new THREE.ConeGeometry(3,5,8),
   material(0x238b65)
  );
+
  top.position.set(12,26,0);
  g.add(top);
+
  g.position.set(x,0,z);
 }
+
 mosque(95,95);
 mosque(-185,155);
 
@@ -163,24 +194,31 @@ mosque(-185,155);
 function school(x,z){
  const g=new THREE.Group();
  scene.add(g);
+
  block(35,9,20,0xd9c9a8,0,4.5,0,g);
  block(12,4,1,0xb52e28,0,10,10,g);
+
  for(let xw=-12;xw<=12;xw+=8){
   block(3,3,.2,0x548da6,xw,5,10.1,g);
  }
+
  g.position.set(x,0,z);
 }
+
 school(-100,-100);
 
 // SHOPS
 function shop(x,z){
  const g=new THREE.Group();
  scene.add(g);
+
  block(15,6,12,0xe8d7b5,0,3,0,g);
  block(12,2,.2,0xd43c28,0,6.5,6,g);
  block(5,2,.2,0x477e99,0,2.5,6.1,g);
+
  g.position.set(x,0,z);
 }
+
 shop(140,-150);
 shop(-150,80);
 
@@ -188,118 +226,231 @@ shop(-150,80);
 function monument(){
  const g=new THREE.Group();
  scene.add(g);
+
  block(32,1,28,0xb9ae9a,0,.5,0,g);
+
  const stone=material(0xd5c9b4);
+
  for(let x of [-7,7]){
   const col=new THREE.Mesh(
    new THREE.CylinderGeometry(1.2,1.5,13,8),
    stone
   );
+
   col.position.set(x,7,0);
   g.add(col);
  }
+
  const arch=new THREE.Mesh(
   new THREE.TorusGeometry(7,1.3,8,32,Math.PI),
   stone
  );
+
  arch.position.set(0,13,0);
  arch.rotation.z=Math.PI;
  g.add(arch);
+
  block(2,4,2,0x555555,0,3,0,g);
  g.position.set(0,0,-180);
 }
+
 monument();
 
 // WHITE PICKUP
 const car=new THREE.Group();
 scene.add(car);
+
 block(2.4,.8,4.8,0xf5f5f5,0,1.2,0,car);
 block(2.2,1.2,2,0xffffff,0,2,-1,car);
 block(2,.8,.1,0x5792a4,0,2.1,-2,car);
 block(2.2,.7,1.4,0xffffff,0,1.1,1.7,car);
 
+const carWheels=[];
+
 for(let x of [-1.2,1.2]){
  for(let z of [-1.5,1.5]){
-  const wheel=new THREE.Mesh(
+  const wheelMesh=new THREE.Mesh(
    new THREE.CylinderGeometry(.48,.48,.3,16),
    material(0x161616)
   );
-  wheel.rotation.z=Math.PI/2;
-  wheel.position.set(x,.55,z);
-  car.add(wheel);
+
+  wheelMesh.rotation.z=Math.PI/2;
+  wheelMesh.position.set(x,.55,z);
+  car.add(wheelMesh);
+  carWheels.push(wheelMesh);
  }
 }
+
 car.position.set(0,0,35);
 
 // CONTROLS
-let speed=0,heading=0,steer=0,gas=false,brake=false;
+let speed=0;
+let heading=0;
+let steer=0;
+let steerTarget=0;
+let gas=false;
+let brake=false;
+
 const wheel=document.getElementById("steering");
-let dragging=false,lastX=0;
+let dragging=false;
+let lastX=0;
+
+const keys={};
 
 wheel.addEventListener("pointerdown",e=>{
- dragging=true;lastX=e.clientX;
+ e.preventDefault();
+ dragging=true;
+ lastX=e.clientX;
  wheel.setPointerCapture(e.pointerId);
 });
+
 wheel.addEventListener("pointermove",e=>{
  if(!dragging)return;
- steer=Math.max(-1,Math.min(1,steer+(e.clientX-lastX)/55));
+
+ const change=(e.clientX-lastX)/65;
+
+ steerTarget=THREE.MathUtils.clamp(
+  steerTarget+change,-1,1
+ );
+
  lastX=e.clientX;
- wheel.style.transform=`rotate(${steer*100}deg)`;
 });
-wheel.addEventListener("pointerup",()=>dragging=false);
-wheel.addEventListener("pointercancel",()=>dragging=false);
+
+function releaseWheel(){
+ dragging=false;
+}
+
+wheel.addEventListener("pointerup",releaseWheel);
+wheel.addEventListener("pointercancel",releaseWheel);
 
 function hold(id,fn){
  const el=document.getElementById(id);
- el.addEventListener("pointerdown",e=>{e.preventDefault();fn(true)});
+
+ el.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  fn(true);
+ });
+
  el.addEventListener("pointerup",()=>fn(false));
  el.addEventListener("pointercancel",()=>fn(false));
  el.addEventListener("pointerleave",()=>fn(false));
 }
+
 hold("gas",v=>gas=v);
 hold("brake",v=>brake=v);
 
-const keys={};
-onkeydown=e=>keys[e.key.toLowerCase()]=true;
-onkeyup=e=>keys[e.key.toLowerCase()]=false;
+onkeydown=e=>{
+ keys[e.key.toLowerCase()]=true;
+};
+
+onkeyup=e=>{
+ keys[e.key.toLowerCase()]=false;
+};
 
 // CAMERA AND DRIVING
+const clock=new THREE.Clock();
+
+camera.position.set(0,5.5,45);
+camera.lookAt(0,1.5,35);
+
 function animate(){
  requestAnimationFrame(animate);
 
- if(gas||keys.w||keys.arrowup)speed=Math.min(speed+.045,1.1);
- else speed*=.985;
+ const dt=Math.min(clock.getDelta(),.04);
 
- if(brake||keys.s||keys.arrowdown)speed*=.9;
+ const forward=gas||keys.w||keys.arrowup;
+ const stopping=brake||keys.s||keys.arrowdown;
 
- if(keys.a||keys.arrowleft)steer=-.7;
- if(keys.d||keys.arrowright)steer=.7;
-
- heading-=steer*speed*.022;
- car.position.x-=Math.sin(heading)*speed;
- car.position.z-=Math.cos(heading)*speed;
- car.rotation.y=heading;
-
- if(!dragging){
-  steer*=.92;
-  wheel.style.transform=`rotate(${steer*100}deg)`;
+ // ACCELERATION
+ if(forward){
+  speed+=7*dt;
+ }else if(!stopping){
+  speed*=Math.pow(.985,dt*60);
  }
 
- const target=new THREE.Vector3(
-  car.position.x+Math.sin(heading)*9,
-  6,
-  car.position.z+Math.cos(heading)*9
- );
- camera.position.lerp(target,.12);
- camera.lookAt(car.position.x,1,car.position.z);
+ // BRAKE AND REVERSE
+ if(stopping){
+  if(speed>0){
+   speed=Math.max(0,speed-18*dt);
+  }else{
+   speed=Math.max(-5,speed-5*dt);
+  }
+ }
 
+ speed=THREE.MathUtils.clamp(speed,-5,16);
+
+ if(Math.abs(speed)<.025&&!forward&&!stopping){
+  speed=0;
+ }
+
+ // STEERING
+ let keyboardSteer=0;
+
+ if(keys.a||keys.arrowleft)keyboardSteer=-1;
+ if(keys.d||keys.arrowright)keyboardSteer=1;
+
+ if(keyboardSteer!==0){
+  steerTarget=keyboardSteer;
+ }else if(!dragging){
+  steerTarget*=Math.pow(.90,dt*60);
+ }
+
+ steer+=(steerTarget-steer)*Math.min(1,dt*9);
+
+ // TURNING
+ const speedFactor=Math.min(Math.abs(speed)/5,1);
+
+ heading-=steer*speedFactor*1.35*dt*
+  (speed<0?-1:1);
+
+ // CAR MOVEMENT
+ car.position.x-=Math.sin(heading)*speed*dt;
+ car.position.z-=Math.cos(heading)*speed*dt;
+
+ car.rotation.y=heading;
+ car.rotation.z=-steer*speedFactor*.035;
+
+ // WHEEL MOVEMENT
+ for(const w of carWheels){
+  w.rotation.y+=speed*dt*1.5;
+ }
+
+ // STEERING WHEEL
+ wheel.style.transform=`rotate(${steer*120}deg)`;
+
+ // FOLLOW CAMERA
+ const distance=10;
+ const height=5.5;
+
+ const desiredCamera=new THREE.Vector3(
+  car.position.x+Math.sin(heading)*distance,
+  height,
+  car.position.z+Math.cos(heading)*distance
+ );
+
+ camera.position.lerp(
+  desiredCamera,
+  1-Math.pow(.001,dt)
+ );
+
+ const desiredLook=new THREE.Vector3(
+  car.position.x-Math.sin(heading)*3,
+  car.position.y+1.5,
+  car.position.z-Math.cos(heading)*3
+ );
+
+ camera.lookAt(desiredLook);
+
+ // SPEED
  document.getElementById("speed").textContent=
-  "Speed: "+Math.round(Math.abs(speed)*80);
+  "Speed: "+Math.round(Math.abs(speed)*8);
 
  renderer.render(scene,camera);
 }
+
 animate();
 
+// RESIZE
 onresize=()=>{
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
