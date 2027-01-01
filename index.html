@@ -9,512 +9,275 @@ HTML
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#9bc9e8;font-family:Arial}
 canvas{display:block}
-#info{
- position:fixed;top:12px;left:12px;color:white;
- background:#17251ddd;padding:10px;border-radius:10px;
- z-index:5;font-size:12px;line-height:1.6
-}
-#credit{
- position:fixed;bottom:5px;left:50%;transform:translateX(-50%);
- background:#ffffffdd;color:#222;padding:4px 8px;
- border-radius:5px;font-size:10px;z-index:4;
- white-space:nowrap
-}
-#steering{
- position:fixed;left:20px;bottom:22px;width:125px;height:125px;
- border:12px solid #222;border-radius:50%;
- background:radial-gradient(circle,#777 0 18%,transparent 19%);
- z-index:5;touch-action:none
-}
-#steering:before,#steering:after{
- content:"";position:absolute;left:50%;top:0;width:8px;height:100%;
- background:#222;transform:translateX(-50%)
-}
+#info{position:fixed;top:10px;left:10px;z-index:5;background:#14251ddd;color:white;padding:10px;border-radius:10px;font-size:12px;line-height:1.5}
+#steering{position:fixed;bottom:20px;left:20px;width:120px;height:120px;border:12px solid #222;border-radius:50%;background:radial-gradient(circle,#777 0 18%,transparent 19%);z-index:5;touch-action:none}
+#steering:before,#steering:after{content:"";position:absolute;left:50%;top:0;width:8px;height:100%;background:#222;transform:translateX(-50%)}
 #steering:after{transform:translateX(-50%) rotate(90deg)}
-#gas,#brake{
- position:fixed;right:20px;width:72px;height:65px;
- border:0;border-radius:13px;color:white;font-weight:bold;
- z-index:5;touch-action:none
-}
-#gas{bottom:25px;background:#168c37}
-#brake{bottom:100px;background:#b52b2b}
+.control{position:fixed;right:20px;width:75px;height:65px;border:0;border-radius:12px;color:white;font-weight:bold;z-index:5;touch-action:none}
+#gas{bottom:25px;background:#15943b}
+#brake{bottom:100px;background:#b52c2c}
+#credit{position:fixed;bottom:3px;right:5px;font-size:9px;color:#222;z-index:4}
 </style>
 </head>
 <body>
 
-<div id="info">
- HALABJA DRIVE 2<br>
- <span id="status">Loading Halabja...</span><br>
- <span id="tileStatus">Loading map streets...</span>
-</div>
-
-<div id="credit">Map data © OpenStreetMap contributors</div>
+<div id="info">HALABJA DRIVE 2<br><span id="status">3D CITY READY</span><br><span id="speed">Speed: 0</span></div>
 <div id="steering"></div>
-<button id="gas">GAS</button>
-<button id="brake">BRAKE</button>
+<button id="gas" class="control">GAS</button>
+<button id="brake" class="control">BRAKE</button>
+<div id="credit">OpenStreetMap data © contributors</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9bc9e8);
-scene.fog=new THREE.Fog(0x9bc9e8,500,2200);
+scene.fog=new THREE.Fog(0x9bc9e8,350,1800);
 
-const camera=new THREE.PerspectiveCamera(
- 65,innerWidth/innerHeight,.1,5000
-);
-
-const renderer=new THREE.WebGLRenderer({antialias:true});
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,4000);
+const renderer=new THREE.WebGLRenderer({antialias:false});
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true;
-renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=false;
 document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xffffff,0x777766,2));
-
-const sun=new THREE.DirectionalLight(0xffffff,2);
-sun.position.set(-200,300,100);
-sun.castShadow=true;
+const sun=new THREE.DirectionalLight(0xffffff,1.5);
+sun.position.set(-100,200,100);
 scene.add(sun);
 
-function mat(color){
- return new THREE.MeshStandardMaterial({
-  color,roughness:.85
- });
+function material(c){
+ return new THREE.MeshStandardMaterial({color:c,roughness:.9});
 }
-
-function box(w,h,d,color,x,y,z,parent=scene){
- const m=new THREE.Mesh(
-  new THREE.BoxGeometry(w,h,d),mat(color)
- );
+function block(w,h,d,c,x,y,z,parent=scene){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(c));
  m.position.set(x,y,z);
- m.castShadow=true;
- m.receiveShadow=true;
  parent.add(m);
  return m;
 }
 
-// HALABJA GEOGRAPHIC CENTER
-const CENTER_LAT=35.18599;
-const CENTER_LON=45.97353;
-const EARTH=6378137;
-
-function mercator(lat,lon){
- const x=EARTH*lon*Math.PI/180;
- const safeLat=Math.max(-85,Math.min(85,lat));
- const y=EARTH*Math.log(
-  Math.tan(Math.PI/4+safeLat*Math.PI/360)
- );
- return {x,y};
-}
-
-const centerMerc=mercator(CENTER_LAT,CENTER_LON);
-
-function geo(lat,lon){
- const p=mercator(lat,lon);
- return {
-  x:p.x-centerMerc.x,
-  z:-(p.y-centerMerc.y)
- };
-}
-
 // GROUND
-box(8000,1,8000,0x777b68,0,-.7,0);
-
-// REAL MAP TILES
-const tileStatus=document.getElementById("tileStatus");
-const tileLoader=new THREE.TextureLoader();
-tileLoader.setCrossOrigin("anonymous");
-
-function lonToTile(lon,z){
- return Math.floor((lon+180)/360*Math.pow(2,z));
-}
-
-function latToTile(lat,z){
- const r=lat*Math.PI/180;
- return Math.floor(
-  (1-Math.asinh(Math.tan(r))/Math.PI)/2*Math.pow(2,z)
- );
-}
-
-function loadMapTiles(){
- const zoom=15;
- const n=Math.pow(2,zoom);
-
- const minLat=35.165;
- const maxLat=35.205;
- const minLon=45.945;
- const maxLon=46.005;
-
- const minX=lonToTile(minLon,zoom);
- const maxX=lonToTile(maxLon,zoom);
- const minY=latToTile(maxLat,zoom);
- const maxY=latToTile(minLat,zoom);
-
- const tileSize=2*Math.PI*EARTH/n;
- let loaded=0;
- let failed=0;
- const total=(maxX-minX+1)*(maxY-minY+1);
-
- for(let tx=minX;tx<=maxX;tx++){
-  for(let ty=minY;ty<=maxY;ty++){
-
-   const worldX=(tx+.5)/n*2*Math.PI*EARTH-Math.PI*EARTH;
-   const worldY=Math.PI*EARTH-(ty+.5)/n*2*Math.PI*EARTH;
-
-   const plane=new THREE.Mesh(
-    new THREE.PlaneGeometry(tileSize,tileSize),
-    new THREE.MeshBasicMaterial({
-     color:0xffffff,
-     side:THREE.DoubleSide
-    })
-   );
-
-   plane.rotation.x=-Math.PI/2;
-   plane.position.set(
-    worldX-centerMerc.x,
-    .015,
-    -(worldY-centerMerc.y)
-   );
-   scene.add(plane);
-
-   const url=`https://tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`;
-
-   tileLoader.load(
-    url,
-    texture=>{
-     texture.encoding=THREE.sRGBEncoding;
-     texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
-     plane.material.map=texture;
-     plane.material.needsUpdate=true;
-     loaded++;
-     tileStatus.textContent=
-      `Map tiles: ${loaded}/${total}`;
-     if(loaded+failed===total && loaded>0){
-      tileStatus.textContent="Halabja street map ready";
-     }
-    },
-    undefined,
-    ()=>{
-     failed++;
-     if(loaded+failed===total && loaded===0){
-      tileStatus.textContent="Map tiles unavailable - check internet";
-     }
-    }
-   );
-  }
- }
-}
-loadMapTiles();
+block(4000,1,4000,0x8b936e,0,-1,0);
 
 // ROADS
-const roadMat=mat(0x424242);
-
-function road(points,width=7){
- if(points.length<2)return;
-
- for(let i=0;i<points.length-1;i++){
-  const a=points[i],b=points[i+1];
-  const dx=b.x-a.x,dz=b.z-a.z;
-  const length=Math.hypot(dx,dz);
-
-  if(length<.5)continue;
-
-  const m=new THREE.Mesh(
-   new THREE.BoxGeometry(width,.16,length),
-   roadMat
-  );
-
-  m.position.set(
-   (a.x+b.x)/2,.13,(a.z+b.z)/2
-  );
-  m.rotation.y=Math.atan2(dx,dz);
-  scene.add(m);
- }
-}
-
-// BUILDINGS
-function building(points){
- if(points.length<3)return;
-
- const xs=points.map(p=>p.x);
- const zs=points.map(p=>p.z);
-
- const minX=Math.min(...xs);
- const maxX=Math.max(...xs);
- const minZ=Math.min(...zs);
- const maxZ=Math.max(...zs);
-
- const w=maxX-minX;
- const d=maxZ-minZ;
-
- if(w<2||d<2||w>80||d>80)return;
-
- const h=3+Math.random()*5;
-
- const colors=[
-  0xc9b99c,
-  0xd6cbb8,
-  0xb9ad9a,
-  0xd9d1c2,
-  0xc6b99f
- ];
-
- box(
-  w,h,d,
-  colors[Math.floor(Math.random()*colors.length)],
-  (minX+maxX)/2,
-  h/2+.15,
-  (minZ+maxZ)/2
- );
-}
-
-// HALABJA MONUMENT
-function makeMonument(){
- const g=new THREE.Group();
- scene.add(g);
-
- box(32,.8,28,0xbeb6a4,0,.4,0,g);
- box(25,.35,22,0xd6cdbb,0,.95,0,g);
-
- const stone=mat(0xd9d0bd);
-
- function arch(x,depth){
-  const curve=new THREE.CatmullRomCurve3([
-   new THREE.Vector3(x-5,1,depth),
-   new THREE.Vector3(x-4,8,depth),
-   new THREE.Vector3(x,15,depth),
-   new THREE.Vector3(x+4,8,depth),
-   new THREE.Vector3(x+5,1,depth)
-  ]);
-
-  const tube=new THREE.Mesh(
-   new THREE.TubeGeometry(curve,40,.8,12,false),
-   stone
-  );
-  tube.castShadow=true;
-  g.add(tube);
- }
-
- arch(-6,-2);
- arch(6,-2);
- arch(-6,3);
- arch(6,3);
-
- box(2,5,2,0x55514a,0,3,0,g);
-
- // KURDISH FLAG
- box(.15,9,.15,0xaaaaaa,13,5,2,g);
- box(4,1,.08,0xed2929,15,8,2,g);
- box(4,1,.08,0xffffff,15,7,2,g);
- box(4,1,.08,0x159447,15,6,2,g);
-
- // TREES
- for(let i=0;i<12;i++){
-  const a=i*Math.PI*2/12;
-  const x=Math.cos(a)*21;
-  const z=Math.sin(a)*18;
-
-  box(.45,2,.45,0x76502e,x,1,z,g);
-
-  const leaves=new THREE.Mesh(
-   new THREE.SphereGeometry(2,10,8),
-   mat(0x347a36)
-  );
-  leaves.position.set(x,3,z);
-  g.add(leaves);
- }
-
- g.position.set(0,0,0);
-}
-makeMonument();
-
-// LOAD REAL OPENSTREETMAP ROADS AND BUILDINGS
-async function loadMap(){
- const status=document.getElementById("status");
- const bbox="35.165,45.945,35.205,46.005";
-
- const query=`[out:json][timeout:60];
- (
-  way["highway"](${bbox});
-  way["building"](${bbox});
- );
- out geom;`;
-
- const servers=[
-  "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter"
- ];
-
- for(const server of servers){
-  try{
-   status.textContent="Downloading Halabja roads and buildings...";
-
-   const response=await fetch(server,{
-    method:"POST",
-    body:query
-   });
-
-   if(!response.ok)throw new Error("Map server unavailable");
-
-   const data=await response.json();
-
-   let roads=0;
-   let buildings=0;
-
-   for(const way of data.elements){
-    if(!way.geometry)continue;
-
-    const points=way.geometry.map(
-     p=>geo(p.lat,p.lon)
-    );
-
-    if(way.tags&&way.tags.highway){
-     let width=7;
-
-     if(["primary","trunk"].includes(way.tags.highway)){
-      width=11;
-     }
-
-     if(["footway","path","cycleway"].includes(way.tags.highway)){
-      width=2;
-     }
-
-     road(points,width);
-     roads++;
-    }
-
-    if(way.tags&&way.tags.building){
-     building(points);
-     buildings++;
-    }
-   }
-
-   status.textContent=
-    `Map loaded | Roads: ${roads} | Buildings: ${buildings}`;
-
-   return;
-
-  }catch(e){
-   status.textContent="Trying another map server...";
+function makeRoad(x,z,w,d){
+ block(w,.12,d,0x383b3d,x,.05,z);
+ if(w>d){
+  for(let a=-w/2+8;a<w/2;a+=18){
+   block(5,.02,.18,0xffffff,x+a,.13,z);
+  }
+ }else{
+  for(let a=-d/2+8;a<d/2;a+=18){
+   block(.18,.02,5,0xffffff,x,.13,z+a);
   }
  }
-
- status.textContent="Map download failed - check internet";
 }
-loadMap();
+for(let x=-300;x<=300;x+=60)makeRoad(x,0,9,650);
+for(let z=-300;z<=300;z+=60)makeRoad(0,z,650,9);
 
-// PICKUP
-const car=new THREE.Group();
-scene.add(car);
+// HOUSES
+const houseColors=[0xe2d4b8,0xd0b99a,0xf0e9da,0xc6b8a2,0xbba58b,0xe8dfca];
 
-// WHITE PICKUP BODY
-box(2.2,.7,4.5,0xffffff,0,1.1,0,car);
-box(2.1,1,1.8,0xffffff,0,1.85,-1,car);
-box(1.85,.75,.08,0x5b9cac,0,1.95,-1.95,car);
-box(2.1,.7,1.2,0xffffff,0,1.1,1.65,car);
-box(2.1,.12,1.3,0x999999,0,1.5,1.65,car);
+function house(x,z){
+ const w=10+Math.random()*7;
+ const d=10+Math.random()*7;
+ const h=5+Math.random()*5;
+ const c=houseColors[Math.floor(Math.random()*houseColors.length)];
+ const g=new THREE.Group();
+ scene.add(g);
+ block(w,h,d,c,0,h/2,0,g);
+ block(w+.3,.5,d+.3,0x9a8068,0,h+.25,0,g);
 
-for(const x of [-.75,.75]){
- box(.45,.3,.12,0xfff0a0,x,1.3,-2.27,car);
- box(.4,.25,.12,0xff2222,x,1.3,2.27,car);
+ // roof details
+ block(w*.35,.3,d*.3,0x9b8b77,0,h+.55,0,g);
+
+ // windows
+ for(let side of [-1,1]){
+  for(let j=-1;j<=1;j++){
+   block(1.5,1.5,.12,0x588a9b,j*3,h*.65,side*(d/2+.08),g);
+  }
+ }
+ // door
+ block(1.5,2.5,.16,0x64452e,0,1.25,d/2+.1,g);
+ g.position.set(x,0,z);
 }
 
-for(const x of [-1.15,1.15]){
- for(const z of [-1.45,1.45]){
-  const w=new THREE.Mesh(
-   new THREE.CylinderGeometry(.48,.48,.32,24),
-   mat(0x171717)
-  );
-  w.rotation.z=Math.PI/2;
-  w.position.set(x,.55,z);
-  car.add(w);
+for(let x=-280;x<=280;x+=30){
+ for(let z=-280;z<=280;z+=30){
+  if(Math.abs(x%60)>12 && Math.abs(z%60)>12){
+   house(x+(Math.random()-0.5)*5,z+(Math.random()-0.5)*5);
+  }
  }
 }
 
-// START NEAR MONUMENT
-car.position.set(0,0,45);
+// TREES
+function tree(x,z){
+ block(.6,3,.6,0x79502b,x,1.5,z);
+ const crown=new THREE.Mesh(
+  new THREE.SphereGeometry(2.3,7,6),
+  material(0x347b38)
+ );
+ crown.position.set(x,4,z);
+ scene.add(crown);
+}
+for(let i=0;i<160;i++){
+ const x=(Math.random()-.5)*650;
+ const z=(Math.random()-.5)*650;
+ tree(x,z);
+}
 
-let speed=0;
-let heading=0;
-let steer=0;
-let gas=false;
-let brake=false;
+// MOUNTAINS
+for(let i=0;i<18;i++){
+ const mountain=new THREE.Mesh(
+  new THREE.ConeGeometry(45+Math.random()*50,70+Math.random()*90,5),
+  material(0x8d806a)
+ );
+ const a=i/18*Math.PI*2;
+ mountain.position.set(Math.cos(a)*650,35,Math.sin(a)*650);
+ scene.add(mountain);
+}
 
+// MOSQUE
+function mosque(x,z){
+ const g=new THREE.Group();
+ scene.add(g);
+ block(24,10,20,0xe8dfcb,0,5,0,g);
+ const dome=new THREE.Mesh(
+  new THREE.SphereGeometry(7,12,10,0,Math.PI*2,0,Math.PI/2),
+  material(0x238b65)
+ );
+ dome.position.y=10;
+ g.add(dome);
+ block(4,24,4,0xe8dfcb,12,12,0,g);
+ const top=new THREE.Mesh(
+  new THREE.ConeGeometry(3,5,8),
+  material(0x238b65)
+ );
+ top.position.set(12,26,0);
+ g.add(top);
+ g.position.set(x,0,z);
+}
+mosque(95,95);
+mosque(-185,155);
+
+// SCHOOL
+function school(x,z){
+ const g=new THREE.Group();
+ scene.add(g);
+ block(35,9,20,0xd9c9a8,0,4.5,0,g);
+ block(12,4,1,0xb52e28,0,10,10,g);
+ for(let xw=-12;xw<=12;xw+=8){
+  block(3,3,.2,0x548da6,xw,5,10.1,g);
+ }
+ g.position.set(x,0,z);
+}
+school(-100,-100);
+
+// SHOPS
+function shop(x,z){
+ const g=new THREE.Group();
+ scene.add(g);
+ block(15,6,12,0xe8d7b5,0,3,0,g);
+ block(12,2,.2,0xd43c28,0,6.5,6,g);
+ block(5,2,.2,0x477e99,0,2.5,6.1,g);
+ g.position.set(x,0,z);
+}
+shop(140,-150);
+shop(-150,80);
+
+// HALABJA MONUMENT
+function monument(){
+ const g=new THREE.Group();
+ scene.add(g);
+ block(32,1,28,0xb9ae9a,0,.5,0,g);
+ const stone=material(0xd5c9b4);
+ for(let x of [-7,7]){
+  const col=new THREE.Mesh(
+   new THREE.CylinderGeometry(1.2,1.5,13,8),
+   stone
+  );
+  col.position.set(x,7,0);
+  g.add(col);
+ }
+ const arch=new THREE.Mesh(
+  new THREE.TorusGeometry(7,1.3,8,32,Math.PI),
+  stone
+ );
+ arch.position.set(0,13,0);
+ arch.rotation.z=Math.PI;
+ g.add(arch);
+ block(2,4,2,0x555555,0,3,0,g);
+ g.position.set(0,0,-180);
+}
+monument();
+
+// WHITE PICKUP
+const car=new THREE.Group();
+scene.add(car);
+block(2.4,.8,4.8,0xf5f5f5,0,1.2,0,car);
+block(2.2,1.2,2,0xffffff,0,2,-1,car);
+block(2,.8,.1,0x5792a4,0,2.1,-2,car);
+block(2.2,.7,1.4,0xffffff,0,1.1,1.7,car);
+
+for(let x of [-1.2,1.2]){
+ for(let z of [-1.5,1.5]){
+  const wheel=new THREE.Mesh(
+   new THREE.CylinderGeometry(.48,.48,.3,16),
+   material(0x161616)
+  );
+  wheel.rotation.z=Math.PI/2;
+  wheel.position.set(x,.55,z);
+  car.add(wheel);
+ }
+}
+car.position.set(0,0,35);
+
+// CONTROLS
+let speed=0,heading=0,steer=0,gas=false,brake=false;
 const wheel=document.getElementById("steering");
-
-let dragging=false;
-let lastX=0;
+let dragging=false,lastX=0;
 
 wheel.addEventListener("pointerdown",e=>{
- dragging=true;
- lastX=e.clientX;
+ dragging=true;lastX=e.clientX;
  wheel.setPointerCapture(e.pointerId);
 });
-
 wheel.addEventListener("pointermove",e=>{
  if(!dragging)return;
-
- steer=Math.max(
-  -1,
-  Math.min(1,steer+(e.clientX-lastX)/55)
- );
-
+ steer=Math.max(-1,Math.min(1,steer+(e.clientX-lastX)/55));
  lastX=e.clientX;
  wheel.style.transform=`rotate(${steer*100}deg)`;
 });
-
-wheel.addEventListener("pointerup",()=>{
- dragging=false;
-});
-
-wheel.addEventListener("pointercancel",()=>{
- dragging=false;
-});
+wheel.addEventListener("pointerup",()=>dragging=false);
+wheel.addEventListener("pointercancel",()=>dragging=false);
 
 function hold(id,fn){
  const el=document.getElementById(id);
-
- el.addEventListener("pointerdown",e=>{
-  e.preventDefault();
-  fn(true);
- });
-
+ el.addEventListener("pointerdown",e=>{e.preventDefault();fn(true)});
  el.addEventListener("pointerup",()=>fn(false));
  el.addEventListener("pointercancel",()=>fn(false));
  el.addEventListener("pointerleave",()=>fn(false));
 }
-
 hold("gas",v=>gas=v);
 hold("brake",v=>brake=v);
 
 const keys={};
-
 onkeydown=e=>keys[e.key.toLowerCase()]=true;
 onkeyup=e=>keys[e.key.toLowerCase()]=false;
 
-// GAME LOOP
+// CAMERA AND DRIVING
 function animate(){
  requestAnimationFrame(animate);
 
- if(gas||keys.w||keys.arrowup){
-  speed=Math.min(speed+.09,1.5);
- }else{
-  speed*=.985;
- }
+ if(gas||keys.w||keys.arrowup)speed=Math.min(speed+.045,1.1);
+ else speed*=.985;
 
- if(brake||keys.s||keys.arrowdown){
-  speed*=.9;
- }
+ if(brake||keys.s||keys.arrowdown)speed*=.9;
 
  if(keys.a||keys.arrowleft)steer=-.7;
  if(keys.d||keys.arrowright)steer=.7;
 
- heading-=steer*speed*.025;
-
+ heading-=steer*speed*.022;
  car.position.x-=Math.sin(heading)*speed;
  car.position.z-=Math.cos(heading)*speed;
-
  car.rotation.y=heading;
 
  if(!dragging){
@@ -523,17 +286,15 @@ function animate(){
  }
 
  const target=new THREE.Vector3(
-  car.position.x+Math.sin(heading)*8,
+  car.position.x+Math.sin(heading)*9,
   6,
-  car.position.z+Math.cos(heading)*8
+  car.position.z+Math.cos(heading)*9
  );
+ camera.position.lerp(target,.12);
+ camera.lookAt(car.position.x,1,car.position.z);
 
- camera.position.lerp(target,.09);
- camera.lookAt(
-  car.position.x,
-  1,
-  car.position.z
- );
+ document.getElementById("speed").textContent=
+  "Speed: "+Math.round(Math.abs(speed)*80);
 
  renderer.render(scene,camera);
 }
