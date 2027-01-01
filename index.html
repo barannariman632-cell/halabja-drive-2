@@ -8,9 +8,9 @@ HTML
 <title>HALABJA DRIVE 2</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;overflow:hidden;background:#9bc9e8;font-family:Arial}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc9e8;font-family:Arial;touch-action:none}
 canvas{display:block}
-#info{position:fixed;top:12px;left:12px;color:white;background:#17251dcc;padding:10px;border-radius:10px;z-index:5;font-size:13px}
+#info{position:fixed;top:12px;left:12px;color:white;background:#17251ddd;padding:11px;border-radius:10px;z-index:5;font-size:13px;line-height:1.6}
 #steering{position:fixed;left:20px;bottom:22px;width:125px;height:125px;border:12px solid #222;border-radius:50%;background:radial-gradient(circle,#777 0 18%,transparent 19%);z-index:5;touch-action:none}
 #steering:before,#steering:after{content:"";position:absolute;left:50%;top:0;width:8px;height:100%;background:#222;transform:translateX(-50%)}
 #steering:after{transform:translateX(-50%) rotate(90deg)}
@@ -20,7 +20,13 @@ canvas{display:block}
 </style>
 </head>
 <body>
-<div id="info">HALABJA DRIVE 2<br><span id="status">Loading real map...</span></div>
+
+<div id="info">
+HALABJA DRIVE 2<br>
+Speed: <span id="speed">0</span> km/h<br>
+<span id="status">Loading Halabja map...</span>
+</div>
+
 <div id="steering"></div>
 <button id="gas">GAS</button>
 <button id="brake">BRAKE</button>
@@ -29,12 +35,12 @@ canvas{display:block}
 <script>
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9bc9e8);
-scene.fog=new THREE.Fog(0x9bc9e8,250,1100);
+scene.fog=new THREE.Fog(0x9bc9e8,400,4000);
 
-const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,3000);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.shadowMap.enabled=true;
 document.body.appendChild(renderer.domElement);
 
@@ -47,6 +53,7 @@ scene.add(sun);
 function mat(color){
  return new THREE.MeshStandardMaterial({color,roughness:.85});
 }
+
 function box(w,h,d,color,x,y,z,parent=scene){
  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
  m.position.set(x,y,z);
@@ -56,33 +63,35 @@ function box(w,h,d,color,x,y,z,parent=scene){
  return m;
 }
 
-// Geographic map center
+// Halabja geographic center
 const CENTER_LAT=35.18599;
 const CENTER_LON=45.97353;
-const monumentX=0;
-const monumentZ=0;
 
 function geo(lat,lon){
- const x=(lon-CENTER_LON)*111320*Math.cos(CENTER_LAT*Math.PI/180);
- const z=-(lat-CENTER_LAT)*111320;
- return {x,z};
+ return {
+  x:(lon-CENTER_LON)*111320*Math.cos(CENTER_LAT*Math.PI/180),
+  z:-(lat-CENTER_LAT)*111320
+ };
 }
 
-// Ground
-box(2500,1,2500,0x829b65,0,-.6,0);
+// Large ground
+box(6000,1,6000,0x829b65,0,-.6,0);
 
-// Road material
+// Roads
 const roadMat=mat(0x393939);
-const lineMat=mat(0xe8e3cf);
+
 function road(points,width=7){
  if(points.length<2)return;
+
  for(let i=0;i<points.length-1;i++){
   const a=points[i],b=points[i+1];
   const dx=b.x-a.x,dz=b.z-a.z;
   const length=Math.hypot(dx,dz);
   if(length<.5)continue;
+
   const m=new THREE.Mesh(
-   new THREE.BoxGeometry(width,.12,length),roadMat
+   new THREE.BoxGeometry(width,.12,length),
+   roadMat
   );
   m.position.set((a.x+b.x)/2,.02,(a.z+b.z)/2);
   m.rotation.y=Math.atan2(dx,dz);
@@ -90,20 +99,65 @@ function road(points,width=7){
  }
 }
 
-// Buildings
-function building(points){
- if(points.length<3)return;
- let xs=points.map(p=>p.x),zs=points.map(p=>p.z);
+// Real building footprints converted to 3D
+function building(points,tags={}){
+ if(points.length<4)return;
+
+ let xs=points.map(p=>p.x);
+ let zs=points.map(p=>p.z);
+
  let minX=Math.min(...xs),maxX=Math.max(...xs);
  let minZ=Math.min(...zs),maxZ=Math.max(...zs);
+
  let w=maxX-minX,d=maxZ-minZ;
- if(w<2||d<2||w>80||d>80)return;
- let h=3+Math.random()*5;
- box(w,h,d,[0xc9b99c,0xd6cbb8,0xb9ad9a,0xd9d1c2][Math.floor(Math.random()*4)],
- (minX+maxX)/2,h/2,(minZ+maxZ)/2);
+
+ if(w<2||d<2||w>150||d>150)return;
+
+ const shape=new THREE.Shape();
+ shape.moveTo(points[0].x,-points[0].z);
+
+ for(let i=1;i<points.length;i++){
+  shape.lineTo(points[i].x,-points[i].z);
+ }
+ shape.closePath();
+
+ let height=5;
+
+ if(tags.height){
+  const parsed=parseFloat(tags.height);
+  if(Number.isFinite(parsed))height=Math.max(2,Math.min(parsed,50));
+ }else if(tags["building:levels"]){
+  const levels=parseFloat(tags["building:levels"]);
+  if(Number.isFinite(levels))height=Math.max(3,Math.min(levels*3.2,45));
+ }else{
+  height=4.5;
+ }
+
+ const colors=[
+  0xc9b99c,
+  0xd6cbb8,
+  0xb9ad9a,
+  0xd9d1c2,
+  0xc5bda9
+ ];
+
+ const color=colors[Math.abs(Math.floor((minX+minZ)*10))%colors.length];
+
+ const geometry=new THREE.ExtrudeGeometry(shape,{
+  depth:height,
+  bevelEnabled:false
+ });
+
+ geometry.rotateX(-Math.PI/2);
+
+ const mesh=new THREE.Mesh(geometry,mat(color));
+ mesh.position.y=0;
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ scene.add(mesh);
 }
 
-// Monument: approximate 3D landmark at real coordinates
+// Halabja monument location
 function makeMonument(){
  const g=new THREE.Group();
  scene.add(g);
@@ -112,6 +166,7 @@ function makeMonument(){
  box(25,.35,22,0xd6cdbb,0,.95,0,g);
 
  const stone=mat(0xd9d0bd);
+
  function arch(x,depth){
   const curve=new THREE.CatmullRomCurve3([
    new THREE.Vector3(x-5,1,depth),
@@ -120,12 +175,14 @@ function makeMonument(){
    new THREE.Vector3(x+4,8,depth),
    new THREE.Vector3(x+5,1,depth)
   ]);
+
   const tube=new THREE.Mesh(
-   new THREE.TubeGeometry(curve,40,.8,12,false),stone
+   new THREE.TubeGeometry(curve,40,.8,12,false),
+   stone
   );
-  tube.castShadow=true;
   g.add(tube);
  }
+
  arch(-6,-2);
  arch(6,-2);
  arch(-6,3);
@@ -133,17 +190,16 @@ function makeMonument(){
 
  box(2,5,2,0x55514a,0,3,0,g);
 
- // Flagpole and Kurdish flag colors
  box(.15,9,.15,0xaaaaaa,13,5,2,g);
- box(4,1, .08,0xed2929,15,8,2,g);
- box(4,1, .08,0xffffff,15,7,2,g);
- box(4,1, .08,0x159447,15,6,2,g);
+ box(4,1,.08,0xed2929,15,8,2,g);
+ box(4,1,.08,0xffffff,15,7,2,g);
+ box(4,1,.08,0x159447,15,6,2,g);
 
- // Plaza trees
  for(let i=0;i<12;i++){
   const a=i*Math.PI*2/12;
   const x=Math.cos(a)*21,z=Math.sin(a)*18;
   box(.45,2,.45,0x76502e,x,1,z,g);
+
   const leaves=new THREE.Mesh(
    new THREE.SphereGeometry(2,10,8),
    mat(0x347a36)
@@ -151,55 +207,80 @@ function makeMonument(){
   leaves.position.set(x,3,z);
   g.add(leaves);
  }
- g.position.set(monumentX,0,monumentZ);
 }
 makeMonument();
 
-// Load actual OpenStreetMap roads and buildings
+// Load real map data
 async function loadMap(){
  const status=document.getElementById("status");
+
+ // Central Halabja area
  const bbox="35.165,45.945,35.205,46.005";
- const query=`[out:json][timeout:35];
+
+ const query=`[out:json][timeout:60];
  (
- way["highway"](${bbox});
- way["building"](${bbox});
+  way["highway"](${bbox});
+  way["building"](${bbox});
  );
  out geom;`;
 
- try{
-  status.textContent="Downloading Halabja map...";
-  const response=await fetch(
-   "https://overpass-api.de/api/interpreter",
-   {method:"POST",body:query}
-  );
-  if(!response.ok)throw new Error("Map server unavailable");
-  const data=await response.json();
+ const endpoints=[
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter"
+ ];
 
-  let roads=0,buildings=0;
-  for(const way of data.elements){
-   if(!way.geometry)continue;
-   const points=way.geometry.map(p=>geo(p.lat,p.lon));
+ for(const endpoint of endpoints){
+  try{
+   status.textContent="Downloading real Halabja map...";
 
-   if(way.tags&&way.tags.highway){
-    let width=7;
-    if(["primary","trunk"].includes(way.tags.highway))width=11;
-    if(["footway","path"].includes(way.tags.highway))width=2;
-    road(points,width);
-    roads++;
+   const response=await fetch(endpoint,{
+    method:"POST",
+    body:query
+   });
+
+   if(!response.ok)throw new Error("Server error");
+
+   const data=await response.json();
+
+   let roads=0,buildings=0;
+
+   for(const way of data.elements){
+    if(!way.geometry)continue;
+
+    const points=way.geometry.map(p=>geo(p.lat,p.lon));
+
+    if(way.tags&&way.tags.highway){
+     let width=6;
+
+     if(["primary","trunk"].includes(way.tags.highway))width=11;
+     else if(["secondary"].includes(way.tags.highway))width=9;
+     else if(["footway","path","steps"].includes(way.tags.highway))width=2;
+
+     road(points,width);
+     roads++;
+    }
+
+    if(way.tags&&way.tags.building){
+     building(points,way.tags);
+     buildings++;
+    }
    }
-   if(way.tags&&way.tags.building){
-    building(points);
-    buildings++;
-   }
+
+   status.textContent=
+    `Map loaded | Roads: ${roads} | Buildings: ${buildings}`;
+
+   return;
+
+  }catch(error){
+   status.textContent="Trying another map server...";
   }
-  status.textContent=`Map loaded | Roads: ${roads} | Buildings: ${buildings}`;
- }catch(e){
-  status.textContent="Map download failed - check internet";
  }
+
+ status.textContent="Map download failed - check internet";
 }
 loadMap();
 
-// Pickup
+// Pickup vehicle
 const car=new THREE.Group();
 scene.add(car);
 
@@ -213,6 +294,7 @@ for(const x of [-.75,.75]){
  box(.45,.3,.12,0xfff0a0,x,1.3,-2.27,car);
  box(.4,.25,.12,0xff2222,x,1.3,2.27,car);
 }
+
 for(const x of [-1.15,1.15]){
  for(const z of [-1.45,1.45]){
   const w=new THREE.Mesh(
@@ -225,32 +307,62 @@ for(const x of [-1.15,1.15]){
  }
 }
 
-// Start near the monument, not inside it
 car.position.set(0,0,45);
 
+// Driving controls
 let speed=0,heading=0,steer=0,gas=false,brake=false;
+
 const wheel=document.getElementById("steering");
-let dragging=false,lastX=0;
+let dragging=false;
+let previousAngle=0;
+
+function pointerAngle(e){
+ const r=wheel.getBoundingClientRect();
+ const x=e.clientX-(r.left+r.width/2);
+ const y=e.clientY-(r.top+r.height/2);
+ return Math.atan2(y,x);
+}
 
 wheel.addEventListener("pointerdown",e=>{
- dragging=true;lastX=e.clientX;
+ e.preventDefault();
+ dragging=true;
+ previousAngle=pointerAngle(e);
  wheel.setPointerCapture(e.pointerId);
 });
+
 wheel.addEventListener("pointermove",e=>{
  if(!dragging)return;
- steer=Math.max(-1,Math.min(1,steer+(e.clientX-lastX)/55));
- lastX=e.clientX;
- wheel.style.transform=`rotate(${steer*100}deg)`;
+
+ let angle=pointerAngle(e);
+ let delta=angle-previousAngle;
+
+ if(delta>Math.PI)delta-=Math.PI*2;
+ if(delta< -Math.PI)delta+=Math.PI*2;
+
+ steer=Math.max(-1,Math.min(1,steer+delta*0.8));
+ previousAngle=angle;
+
+ wheel.style.transform=`rotate(${steer*120}deg)`;
 });
-wheel.addEventListener("pointerup",()=>dragging=false);
-wheel.addEventListener("pointercancel",()=>dragging=false);
+
+function stopSteering(){
+ dragging=false;
+}
+wheel.addEventListener("pointerup",stopSteering);
+wheel.addEventListener("pointercancel",stopSteering);
 
 function hold(id,fn){
  const el=document.getElementById(id);
- el.addEventListener("pointerdown",e=>{e.preventDefault();fn(true)});
+
+ el.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  el.setPointerCapture(e.pointerId);
+  fn(true);
+ });
+
  el.addEventListener("pointerup",()=>fn(false));
  el.addEventListener("pointercancel",()=>fn(false));
- el.addEventListener("pointerleave",()=>fn(false));
+ el.addEventListener("lostpointercapture",()=>fn(false));
 }
 hold("gas",v=>gas=v);
 hold("brake",v=>brake=v);
@@ -259,32 +371,45 @@ const keys={};
 onkeydown=e=>keys[e.key.toLowerCase()]=true;
 onkeyup=e=>keys[e.key.toLowerCase()]=false;
 
+// Game loop
 function animate(){
  requestAnimationFrame(animate);
+
  const dt=1/60;
 
- if(gas||keys.w||keys.arrowup)speed=Math.min(speed+.09,1.5);
- else speed*=.985;
- if(brake||keys.s||keys.arrowdown)speed*=.9;
+ if(gas||keys.w||keys.arrowup){
+  speed=Math.min(speed+.09,1.5);
+ }else{
+  speed*=.985;
+ }
+
+ if(brake||keys.s||keys.arrowdown){
+  speed*=.9;
+ }
 
  if(keys.a||keys.arrowleft)steer=-.7;
  if(keys.d||keys.arrowright)steer=.7;
 
  heading-=steer*speed*.025;
+
  car.position.x-=Math.sin(heading)*speed;
  car.position.z-=Math.cos(heading)*speed;
  car.rotation.y=heading;
 
  if(!dragging){
   steer*=.92;
-  wheel.style.transform=`rotate(${steer*100}deg)`;
+  wheel.style.transform=`rotate(${steer*120}deg)`;
  }
+
+ document.getElementById("speed").textContent=
+  Math.round(Math.abs(speed)*45);
 
  const target=new THREE.Vector3(
   car.position.x+Math.sin(heading)*8,
   6,
   car.position.z+Math.cos(heading)*8
  );
+
  camera.position.lerp(target,.09);
  camera.lookAt(car.position.x,1,car.position.z);
 
